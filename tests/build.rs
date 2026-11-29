@@ -216,6 +216,19 @@ fn records_allowed_failure_and_skips_it_on_the_next_build() {
 }
 
 #[test]
+fn incremental_build_records_allowed_failures_without_caching_them() {
+    let context = Context::new("  allow-failure: true\n  record-failed-builds: failed-builds.yaml");
+    context.tool("makepkg", "exit 19");
+
+    let stderr = context.build_with(&["--previous", "previous"], 0);
+
+    assert!(stderr.contains("Some builds failed:"), "{stderr}");
+    assert!(!context.path("repo-add.args").exists());
+    assert!(context.read(RECORD).contains("pkgname: example"));
+    assert_eq!(context.read("repo/build-state.yaml").trim(), "{}");
+}
+
+#[test]
 fn returns_makepkg_failure_when_it_is_disallowed() {
     let context = Context::new("  record-failed-builds: failed-builds.yaml");
     context.tool("makepkg", "exit 19");

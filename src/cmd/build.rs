@@ -267,7 +267,7 @@ pub fn build(args: BuildArgs) -> Status {
             clean_after_build,
             &mut built_packages,
         )?;
-        if let (Some(cache), Some(inputs)) = (&mut cache, inputs) {
+        if let (false, Some(cache), Some(inputs)) = (build_failed, &mut cache, inputs) {
             cache.record(pkgbase.0, inputs, &archive_names, repository_directory)?;
         }
     }
