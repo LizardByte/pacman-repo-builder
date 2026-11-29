@@ -148,6 +148,37 @@ build-pacman-repo patch-makepkg --replace
 build-pacman-repo build
 ```
 
+#### Incremental snapshots
+
+Use an empty output repository and pass the preceding published snapshot with
+`build --previous /path/to/previous`. A missing snapshot builds all recipes.
+The builder records recipe input and archive hashes in `build-state.yaml`.
+It carries forward matching archives and indexes the active recipe set.
+Start from a fresh recipe checkout so old local build files do not affect the
+input hashes. Keep `build-state.yaml` with the release assets.
+
+Use `--build-context` for a pinned SDK or toolchain revision. A changed value
+invalidates the cached archives. `force-rebuild` still works per manifest or
+recipe. For cross-compiled archives, `--build-only` skips installing built or
+reused packages into the host database. Host build dependencies still follow
+the manifest settings. Increment `pkgrel` when a published package is rebuilt
+with changed contents at the same upstream version.
+
+Build consumers using GitHub Releases can call `ci/github-actions/fetch-repo.sh`
+with the GitHub repository, release tag, Pacman repository name, and output
+directory. It downloads the build state and the packages listed by the current
+index for that tag.
+
+#### Sign a repository
+
+`build-pacman-repo sign NAME SOURCE DESTINATION` stages signed packages, indexes,
+and the public signing key in a new output directory. Set
+`PACMAN_SIGNING_FINGERPRINT` to the full 40-digit primary fingerprint and
+`PACMAN_SIGNING_PRIVATE_KEY` to the armored signing key or exported signing
+subkey. Set `PACMAN_SIGNING_PASSPHRASE` for a protected key. The command uses a
+temporary GnuPG keyring, includes package signatures in the index, and carries
+forward the incremental build metadata. It requires GnuPG and `repo-add`.
+
 > [!NOTE]
 > Make sure that `build-pacman-repo.yaml` file exists in current working directory.
 

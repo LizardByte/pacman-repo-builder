@@ -72,11 +72,16 @@ impl Context {
     }
 
     fn build(&self, expected_status: i32) -> String {
+        self.build_with(&[], expected_status)
+    }
+
+    fn build_with(&self, args: &[&str], expected_status: i32) -> String {
         let inherited_path = env::var_os("PATH").unwrap_or_default();
         let path = env::join_paths(once(self.path("bin")).chain(env::split_paths(&inherited_path)))
             .expect("set search path for fake commands");
         let output = Command::new(EXE)
             .arg("build")
+            .args(args)
             .current_dir(self.work_dir.path())
             .env("PATH", path)
             .env("TEST_BUILD_DIR", self.work_dir.path())
@@ -85,6 +90,59 @@ impl Context {
         let stderr = String::from_utf8(output.stderr).expect("read stderr");
         assert_eq!(output.status.code(), Some(expected_status), "{stderr}");
         stderr
+    }
+}
+
+#[test]
+fn reuses_only_matching_archives_and_does_not_install_in_build_only_mode() {
+    let context = Context::new("  clean-after-build: true");
+    let options = [
+        "--previous",
+        "previous",
+        "--build-only",
+        "--build-context",
+        "sdk1",
+    ];
+    fs::write(context.path("source/PKGBUILD"), "# recipe\n").expect("write recipe");
+    fs::write(context.path("source/fix.patch"), "old patch\n").expect("write patch");
+    context.build_with(&options, 0);
+    assert!(!context.read("makepkg.args").contains("--install"));
+    assert!(!context.path("pacman.args").exists());
+    fs::rename(context.path("repo"), context.path("previous")).expect("save snapshot");
+    fs::create_dir(context.path("repo")).expect("create clean output");
+    fs::remove_file(context.path("makepkg.args")).expect("clear makepkg log");
+
+    let output = context.build_with(&options, 0);
+    assert!(output.contains("Recipe unchanged"), "{output}");
+    assert!(!context.path("makepkg.args").exists());
+    assert!(!context.path("pacman.args").exists());
+    assert_eq!(context.read(&format!("repo/{PACKAGE}")), "package contents");
+
+    for (change, option) in [("patch", "sdk1"), ("context", "sdk2"), ("archive", "sdk1")] {
+        fs::remove_dir_all(context.path("repo")).expect("discard test output");
+        fs::create_dir(context.path("repo")).expect("create clean output");
+        if context.path("makepkg.args").exists() {
+            fs::remove_file(context.path("makepkg.args")).expect("clear makepkg log");
+        }
+        fs::write(
+            context.path("source/fix.patch"),
+            if change == "patch" {
+                "new patch\n"
+            } else {
+                "old patch\n"
+            },
+        )
+        .expect("write recipe input");
+        if change == "archive" {
+            fs::write(context.path(&format!("previous/{PACKAGE}")), "tampered")
+                .expect("alter cached archive");
+        }
+        let mut args = options;
+        args[4] = option;
+        let output = context.build_with(&args, 0);
+        assert!(!output.contains("Recipe unchanged"), "{change}: {output}");
+        assert!(context.path("makepkg.args").exists(), "{change}: {output}");
+        assert_eq!(context.read(&format!("repo/{PACKAGE}")), "package contents");
     }
 }
 

@@ -8,6 +8,7 @@ use super::super::{
         DbInitValue, ExternalPackageList, InstallationPlan, PackageFileName,
     },
 };
+use super::build_cache::{fingerprint, BuildCache};
 use command_extra::CommandExtra;
 use itertools::Itertools;
 use pipe_trait::Pipe;
@@ -21,7 +22,11 @@ use std::{
 };
 
 pub fn build(args: BuildArgs) -> Status {
-    let BuildArgs {} = args;
+    let BuildArgs {
+        previous,
+        build_context,
+        build_only,
+    } = args;
 
     let mut db_init = DbInit::default();
     let DbInitValue {
@@ -62,6 +67,9 @@ pub fn build(args: BuildArgs) -> Status {
 
     let repository = manifest.global_settings.repository.as_ref();
     let repository_directory = repository.parent().expect("get repository directory");
+    let mut cache = previous
+        .map(|path| BuildCache::load(path, repository_directory))
+        .transpose()?;
     let members: Vec<_> = manifest.resolve_members().collect();
     let mut failed_builds = Vec::new();
     let mut built_packages = ExternalPackageList::from_env();
@@ -118,32 +126,58 @@ pub fn build(args: BuildArgs) -> Status {
             .expect("get future package file base names")
             .collect();
 
+        if future_package_file_base_names.is_empty() {
+            continue;
+        }
+
         let future_package_file_paths: Vec<_> = future_package_file_base_names
             .iter()
             .map(|name| repository_directory.join(name.to_string()))
             .collect();
 
-        if !force_rebuild && future_package_file_paths.iter().all(|path| path.exists()) {
-            eprintln!("🛈 All packages are already built. Skip.");
+        let archive_names: Vec<_> = future_package_file_base_names
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+        let inputs = cache
+            .as_ref()
+            .map(|_| fingerprint(directory, build_context.as_deref().unwrap_or_default()))
+            .transpose()?;
+        if let (Some(cache), Some(inputs)) = (&mut cache, &inputs) {
+            if let Some(previous) = (!force_rebuild)
+                .then(|| cache.reusable(pkgbase.0, inputs, &archive_names))
+                .transpose()?
+                .flatten()
+            {
+                eprintln!("🛈 Recipe unchanged. Reuse published archives.");
+                publish_packages(
+                    future_package_file_base_names.iter().cloned(),
+                    previous,
+                    repository,
+                    repository_directory,
+                    false,
+                    &mut built_packages,
+                )?;
+                if !build_only {
+                    install_cached_packages(pacman, &future_package_file_paths)?;
+                }
+                cache.record(
+                    pkgbase.0,
+                    inputs.clone(),
+                    &archive_names,
+                    repository_directory,
+                )?;
+                continue;
+            }
+        }
 
-            let status = pacman
-                .unwrap_or("pacman")
-                .pipe(Command::new)
-                .with_arg("--upgrade")
-                .with_args(future_package_file_paths)
-                .with_arg("--noconfirm")
-                .with_arg("--asdeps")
-                .spawn()
-                .and_then(|mut child| child.wait())
-                .map_err(|error| {
-                    eprintln!("⮾ {}", error);
-                    Failure::from(error)
-                })?
-                .code()
-                .unwrap_or(1);
-            if status != 0 {
-                eprintln!("⮾ pacman -U exits with non-zero status code: {}", status);
-                return status_of_code(status);
+        if cache.is_none()
+            && !force_rebuild
+            && future_package_file_paths.iter().all(|path| path.exists())
+        {
+            eprintln!("🛈 All packages are already built. Skip.");
+            if !build_only {
+                install_cached_packages(pacman, &future_package_file_paths)?;
             }
 
             continue;
@@ -154,7 +188,8 @@ pub fn build(args: BuildArgs) -> Status {
                 name.pkgname == x.pkgname && name.arch == x.arch && name.version == x.version
             })
         };
-        if !force_rebuild && future_package_file_base_names.iter().all(is_failed) {
+        if cache.is_none() && !force_rebuild && future_package_file_base_names.iter().all(is_failed)
+        {
             eprintln!("⚠ Failures had been recorded. Skip.");
             continue;
         }
@@ -176,9 +211,9 @@ pub fn build(args: BuildArgs) -> Status {
             eprintln!("🛈 Building for architecture {}...", arch);
 
             let status = create_makepkg_command()
-                .with_arg("--install")
+                .arg_if("--install", !build_only)
                 .with_arg("--noconfirm")
-                .with_arg("--asdeps")
+                .arg_if("--asdeps", !build_only)
                 .arg_if("--syncdeps", install_missing_dependencies)
                 .arg_if("--clean", clean_after_build)
                 .arg_if("--cleanbuild", clean_before_build)
@@ -232,6 +267,9 @@ pub fn build(args: BuildArgs) -> Status {
             clean_after_build,
             &mut built_packages,
         )?;
+        if let (Some(cache), Some(inputs)) = (&mut cache, inputs) {
+            cache.record(pkgbase.0, inputs, &archive_names, repository_directory)?;
+        }
     }
 
     if dereference_database_symlinks {
@@ -244,11 +282,32 @@ pub fn build(args: BuildArgs) -> Status {
         })?;
     }
 
+    if let Some(cache) = cache {
+        cache.write(repository_directory, build_context.as_deref())?;
+    }
+
     report_failed_builds(
         failed_builds,
         record_failed_builds.as_ref().map(AsRef::as_ref),
         failed_build_record,
     )
+}
+
+fn install_cached_packages(pacman: Option<&str>, packages: &[std::path::PathBuf]) -> Status {
+    let status = pacman
+        .unwrap_or("pacman")
+        .pipe(Command::new)
+        .with_arg("--upgrade")
+        .with_args(packages)
+        .with_arg("--noconfirm")
+        .with_arg("--asdeps")
+        .status()?
+        .code()
+        .unwrap_or(1);
+    if status != 0 {
+        eprintln!("⮾ pacman -U exits with non-zero status code: {status}");
+    }
+    status_of_code(status)
 }
 
 fn prepare_dependencies(
@@ -365,15 +424,12 @@ fn publish_packages<'a>(
         eprintln!("📦 made file {}", pkg_file_name);
 
         {
-            built_packages.add_external_package(pkg_src_file.as_os_str().as_bytes().to_vec());
-        }
-
-        {
             eprintln!("  → copy to {}/", repository_directory.to_string_lossy());
-            if let Err(error) = reflink_or_copy(&pkg_src_file, pkg_dst_file) {
+            if let Err(error) = reflink_or_copy(&pkg_src_file, &pkg_dst_file) {
                 eprintln!("⮾ {}", error);
                 return error.pipe(Failure::from).into();
             }
+            built_packages.add_external_package(pkg_dst_file.as_os_str().as_bytes().to_vec());
         }
 
         if clean_after_build {
