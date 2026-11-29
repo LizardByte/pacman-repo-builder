@@ -20,6 +20,19 @@ impl App {
             Command::PatchMakepkg(args) => patch_makepkg(args),
             Command::DerefDb(args) => deref_db(args),
             Command::Build(args) => build(args),
+            Command::Sign(args) => {
+                let status = std::process::Command::new("bash")
+                    .args([
+                        "-c",
+                        include_str!("../cmd/sign-repo.sh"),
+                        "build-pacman-repo sign",
+                    ])
+                    .arg(args.repository)
+                    .arg(args.source)
+                    .arg(args.destination)
+                    .status()?;
+                crate::status::status_of_code(status.code().unwrap_or(1))
+            }
             Command::Copyright(args) => copyright(args),
         }
     }

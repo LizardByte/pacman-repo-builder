@@ -1,4 +1,5 @@
 mod build;
+mod build_cache;
 mod copyright;
 mod deref_db;
 mod init_aur_builder;

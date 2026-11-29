@@ -38,5 +38,21 @@ pub enum Command {
     PatchMakepkg(PatchMakepkgArgs),
     DerefDb(DerefDbArgs),
     Build(BuildArgs),
+    Sign(SignArgs),
     Copyright(CopyrightArgs),
+}
+
+#[derive(Debug, FromArgs)]
+#[argh(
+    subcommand,
+    name = "sign",
+    description = "stage signed packages and repository databases"
+)]
+pub struct SignArgs {
+    #[argh(positional, description = "pacman repository name")]
+    pub repository: String,
+    #[argh(positional, description = "directory containing built packages")]
+    pub source: std::path::PathBuf,
+    #[argh(positional, description = "new directory for the signed release")]
+    pub destination: std::path::PathBuf,
 }
