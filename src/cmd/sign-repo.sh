@@ -46,11 +46,12 @@ mkdir -- "$assets"
 printf '%s\n' "$private_key" | gpg --batch --import
 unset private_key
 gpg --batch --armor --export "$fingerprint" > "$assets/$target-signing-key.asc"
-test -s "$assets/$target-signing-key.asc"
+[[ -s $assets/$target-signing-key.asc ]]
 
 sign_file() {
+    local file=$1
     printf '%s\n' "$passphrase" | gpg --batch --no-tty --pinentry-mode loopback --passphrase-fd 0 \
-        --local-user "$fingerprint" --detach-sign -- "$1"
+        --local-user "$fingerprint" --detach-sign -- "$file"
 }
 
 archives=()

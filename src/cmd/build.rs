@@ -1,6 +1,6 @@
 use super::super::{
     args::BuildArgs,
-    manifest::{GlobalSettings, Member, TriState},
+    manifest::{GlobalSettings, Member, OwnedArchFilter, OwnedMember, TriState},
     srcinfo::{database::DatabaseValue, SrcInfo},
     status::{status_of_code, Code, Failure, Status},
     utils::{
@@ -82,41 +82,36 @@ pub fn build(args: BuildArgs) -> Status {
             panic!("cannot lookup value")
         });
 
-        let Member {
-            directory,
-            install_missing_dependencies,
-            clean_before_build,
-            clean_after_build,
-            force_rebuild,
-            check,
-            pacman,
-            allow_failure,
-            ..
-        } = members
+        let member = members
             .iter()
             .find(|member| member.directory.as_ref() == *directory)
             .unwrap_or_else(|| {
                 dbg!(pkgbase, directory);
                 panic!("cannot lookup member");
             });
+        let Member {
+            directory,
+            install_missing_dependencies,
+            clean_after_build,
+            force_rebuild,
+            pacman,
+            ..
+        } = member;
 
         let directory: &Path = directory.as_ref();
         let force_rebuild = force_rebuild.unwrap_or(false);
-        let check = check.unwrap_or(TriState::Inherit);
         let install_missing_dependencies = install_missing_dependencies.unwrap_or(false);
-        let clean_before_build = clean_before_build.unwrap_or(false);
         let clean_after_build = clean_after_build.unwrap_or(false);
         let pacman: Option<&str> = pacman.as_ref().map(AsRef::as_ref);
-        let allow_failure = allow_failure.unwrap_or(false);
 
         eprintln!();
         eprintln!();
         eprintln!("==== PACKAGE ====");
         eprintln!();
         eprintln!("🛈 pkgbase:           {}", pkgbase);
-        for pkgname in srcinfo.pkgname() {
-            eprintln!("🛈 pkgname:           {}", pkgname);
-        }
+        srcinfo
+            .pkgname()
+            .for_each(|pkgname| eprintln!("🛈 pkgname:           {}", pkgname));
         eprintln!("🛈 source directory:  {}", directory.to_string_lossy());
         eprintln!("🛈 target repository: {}", repository.to_string_lossy());
         eprintln!();
@@ -201,53 +196,14 @@ pub fn build(args: BuildArgs) -> Status {
             pacman,
         );
 
-        let mut build_failed = false;
-        for arch in srcinfo.arch() {
-            if !arch_filter.test(arch) {
-                eprintln!("🛈 Skip architecture {}.", arch);
-                continue;
-            }
-
-            eprintln!("🛈 Building for architecture {}...", arch);
-
-            let status = create_makepkg_command()
-                .arg_if("--install", !build_only)
-                .with_arg("--noconfirm")
-                .arg_if("--asdeps", !build_only)
-                .arg_if("--syncdeps", install_missing_dependencies)
-                .arg_if("--clean", clean_after_build)
-                .arg_if("--cleanbuild", clean_before_build)
-                .arg_if("--force", force_rebuild)
-                .arg_if("--check", check == TriState::Enabled)
-                .arg_if("--nocheck", check == TriState::Disabled)
-                .may_env("PACMAN", pacman)
-                .may_env("PACKAGER", packager)
-                .with_env("CARCH", arch)
-                .with_current_dir(directory)
-                .with_stdin(Stdio::null())
-                .with_stdout(Stdio::inherit())
-                .with_stderr(Stdio::inherit())
-                .spawn()
-                .and_then(|mut child| child.wait())
-                .map_err(|error| {
-                    eprintln!("⮾ {}", error);
-                    Failure::from(error)
-                })?
-                .code()
-                .unwrap_or(1);
-
-            if status != 0 {
-                build_failed = true;
-
-                if allow_failure {
-                    eprintln!("⚠ makepkg exits with non-zero status code: {}", status);
-                    eprintln!("⚠ skip {}", pkgbase);
-                    continue;
-                }
-                eprintln!("⮾ makepkg exits with non-zero status code: {}", status);
-                return status_of_code(status);
-            }
-        }
+        let build_failed = build_architectures(
+            pkgbase.0,
+            srcinfo,
+            arch_filter,
+            member,
+            build_only,
+            packager,
+        )?;
 
         if build_failed {
             failed_builds.push(FailedBuild {
@@ -291,6 +247,71 @@ pub fn build(args: BuildArgs) -> Status {
         record_failed_builds.as_ref().map(AsRef::as_ref),
         failed_build_record,
     )
+}
+
+fn build_architectures(
+    pkgbase: &str,
+    srcinfo: &SrcInfo<&str>,
+    arch_filter: &OwnedArchFilter,
+    member: &OwnedMember,
+    build_only: bool,
+    packager: Option<&str>,
+) -> Result<bool, Failure> {
+    let pacman: Option<&str> = member.pacman.as_ref().map(AsRef::as_ref);
+    let check = member.check.unwrap_or(TriState::Inherit);
+    let allow_failure = member.allow_failure.unwrap_or(false);
+    let mut build_failed = false;
+
+    for arch in srcinfo.arch() {
+        if !arch_filter.test(arch) {
+            eprintln!("🛈 Skip architecture {}.", arch);
+            continue;
+        }
+
+        eprintln!("🛈 Building for architecture {}...", arch);
+
+        let status = create_makepkg_command()
+            .arg_if("--install", !build_only)
+            .with_arg("--noconfirm")
+            .arg_if("--asdeps", !build_only)
+            .arg_if(
+                "--syncdeps",
+                member.install_missing_dependencies.unwrap_or(false),
+            )
+            .arg_if("--clean", member.clean_after_build.unwrap_or(false))
+            .arg_if("--cleanbuild", member.clean_before_build.unwrap_or(false))
+            .arg_if("--force", member.force_rebuild.unwrap_or(false))
+            .arg_if("--check", check == TriState::Enabled)
+            .arg_if("--nocheck", check == TriState::Disabled)
+            .may_env("PACMAN", pacman)
+            .may_env("PACKAGER", packager)
+            .with_env("CARCH", arch)
+            .with_current_dir(member.directory.as_ref())
+            .with_stdin(Stdio::null())
+            .with_stdout(Stdio::inherit())
+            .with_stderr(Stdio::inherit())
+            .spawn()
+            .and_then(|mut child| child.wait())
+            .map_err(|error| {
+                eprintln!("⮾ {}", error);
+                Failure::from(error)
+            })?
+            .code()
+            .unwrap_or(1);
+
+        if status == 0 {
+            continue;
+        }
+        if !allow_failure {
+            eprintln!("⮾ makepkg exits with non-zero status code: {}", status);
+            status_of_code(status)?;
+        }
+        build_failed = true;
+        eprintln!("⚠ makepkg exits with non-zero status code: {}", status);
+        eprintln!("⚠ skip {}", pkgbase);
+    }
+
+    Ok(build_failed)
 }
 
 fn install_cached_packages(pacman: Option<&str>, packages: &[std::path::PathBuf]) -> Status {
