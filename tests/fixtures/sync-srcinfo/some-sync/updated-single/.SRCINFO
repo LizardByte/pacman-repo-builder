@@ -1,5 +1,8 @@
 pkgbase = updated-single
+	pkgdesc = Single package test fixture
 	pkgver = 0.1.2
 	pkgrel = 3
+	url = https://example.com
+	license = GPL-3.0-only
 
 pkgname = updated-single

@@ -1,7 +1,12 @@
+# Maintainer: Test Fixtures <fixtures@example.com>
+
 pkgname='up-to-date-pkgbuild'
 pkgver='1.2.3'
 pkgrel='1'
+pkgdesc='Outdated command test fixture'
 arch=('any')
+url='https://example.com'
+license=('GPL-3.0-only')
 
 package() {
   true

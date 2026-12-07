@@ -1,6 +1,11 @@
+# Maintainer: Test Fixtures <fixtures@example.com>
+
 pkgname='updated-single'
 pkgver='0.1.2'
 pkgrel='3'
+pkgdesc='Single package test fixture'
+url='https://example.com'
+license=('GPL-3.0-only')
 
 package() {
   true
