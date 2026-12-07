@@ -1,6 +1,11 @@
+# Maintainer: Test Fixtures <fixtures@example.com>
+
 pkgname='pkgbuild-top'
 pkgver='0.0.0'
 pkgrel='1'
+pkgdesc='Top package in the sort test fixture'
+url='https://example.com'
+license=('GPL-3.0-only')
 
 package() {
   true

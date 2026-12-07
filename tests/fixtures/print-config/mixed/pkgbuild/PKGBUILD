@@ -1,6 +1,11 @@
+# Maintainer: Test Fixtures <fixtures@example.com>
+
 pkgname='pkgbuild'
 pkgver='0.0.0'
 pkgrel='1'
+pkgdesc='Print-config command test fixture'
+url='https://example.com'
+license=('GPL-3.0-only')
 
 package() {
   true

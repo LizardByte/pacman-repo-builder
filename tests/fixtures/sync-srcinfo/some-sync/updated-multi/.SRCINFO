@@ -1,6 +1,9 @@
 pkgbase = updated-multi-foo
+	pkgdesc = Split package test fixture
 	pkgver = 0.1.2
 	pkgrel = 3
+	url = https://example.com
+	license = GPL-3.0-only
 
 pkgname = updated-multi-foo
 

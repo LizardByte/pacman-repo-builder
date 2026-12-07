@@ -1,5 +1,8 @@
 pkgbase = pkgbuild-and-srcinfo
+	pkgdesc = Print-config command test fixture
 	pkgver = 0.0.0
 	pkgrel = 1
+	url = https://example.com
+	license = GPL-3.0-only
 
 pkgname = pkgbuild-and-srcinfo
