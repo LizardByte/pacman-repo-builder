@@ -6,10 +6,6 @@ yaml-files:
 
 extends: default
 
-# TODO: remove this config file once the test fixtures are compliant
-ignore:
-  - tests/
-
 rules:
   braces: enable
   brackets: enable

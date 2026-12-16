@@ -194,7 +194,7 @@ fn records_allowed_failure_and_skips_it_on_the_next_build() {
     assert!(stderr.contains("Some builds failed:"), "{stderr}");
     assert!(!context.path("repo-add.args").exists());
     let parse_record = |yaml: &str| {
-        serde_yaml::from_str::<Vec<PackageFileName<String, String, String>>>(yaml)
+        serde_yaml_rust2::from_str::<Vec<PackageFileName<String, String, String>>>(yaml)
             .expect("parse failure record")
     };
     let record = context.read(RECORD);
@@ -225,7 +225,7 @@ fn incremental_build_records_allowed_failures_without_caching_them() {
     assert!(stderr.contains("Some builds failed:"), "{stderr}");
     assert!(!context.path("repo-add.args").exists());
     assert!(context.read(RECORD).contains("pkgname: example"));
-    assert_eq!(context.read("repo/build-state.yaml").trim(), "{}");
+    assert_eq!(context.read("repo/build-state.yaml"), "---\n{}\n");
 }
 
 #[test]

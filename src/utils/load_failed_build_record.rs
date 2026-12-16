@@ -11,7 +11,7 @@ pub fn load_failed_build_record(
     };
 
     let record_path = failed_build_record.as_ref();
-    match record_path.pipe(File::open).map(serde_yaml::from_reader) {
+    match record_path.pipe(File::open).map(crate::yaml::from_reader) {
         Ok(Ok(record)) => Ok(record),
         Ok(Err(error)) => {
             eprintln!(

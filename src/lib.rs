@@ -5,6 +5,7 @@ pub mod manifest;
 pub mod srcinfo;
 pub mod status;
 pub mod utils;
+mod yaml;
 
 pub fn main() {
     use pipe_trait::Pipe;

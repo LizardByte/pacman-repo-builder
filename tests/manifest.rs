@@ -216,7 +216,7 @@ fn init_aur_builder() -> OwnedInitAurBuilder {
 #[test]
 fn init_aur_builder_deserialize() {
     let actual: OwnedInitAurBuilder = include_str!("./assets/init-aur-builder.yaml")
-        .pipe(serde_yaml::from_str)
+        .pipe(serde_yaml_rust2::from_str)
         .unwrap();
     let expected = init_aur_builder();
     assert_eq!(actual, expected);
@@ -224,7 +224,7 @@ fn init_aur_builder_deserialize() {
 
 #[test]
 fn init_aur_builder_serialize() {
-    let actual = init_aur_builder().pipe_ref(serde_yaml::to_string).unwrap();
+    let actual = serialize_iter_yaml([init_aur_builder()]).unwrap();
     let actual = actual.trim();
     let expected = include_str!("./assets/init-aur-builder.yaml").trim();
     eprintln!("\n\nACTUAL:\n\n{}\n\n", actual);

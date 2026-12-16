@@ -216,7 +216,7 @@ test_case!(
 
 #[test]
 fn validate_yaml_output() {
-    use serde_yaml::{from_str, Value};
+    use serde_yaml_rust2::{from_str, Value};
     macro_rules! load {
         ($path:literal) => {
             include_str!($path)

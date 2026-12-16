@@ -252,7 +252,7 @@ fn reports_container_errors_and_keeps_valid_members() {
     );
     assert!(stderr.contains("2 errors occurred."), "{stderr}");
     let manifest: OwnedBuildPacmanRepo =
-        serde_yaml::from_slice(&output.stdout).expect("parse printed manifest");
+        serde_yaml_rust2::from_slice(&output.stdout).expect("parse printed manifest");
     assert_eq!(manifest.members.len(), 1);
     assert_eq!(
         manifest.members[0].directory.as_ref(),
