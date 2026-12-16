@@ -183,8 +183,8 @@ fn test_serialize() {
 #[test]
 fn test_deserialize() {
     let actual = (
-        serde_yaml::from_str("any").unwrap(),
-        serde_yaml::from_str("[x86_64, i686]").unwrap(),
+        serde_yaml_rust2::from_str("any").unwrap(),
+        serde_yaml_rust2::from_str("[x86_64, i686]").unwrap(),
     );
     let expected = (
         OwnedArchFilter::Any,

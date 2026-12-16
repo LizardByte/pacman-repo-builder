@@ -98,7 +98,7 @@ impl OwnedInitAurBuilder {
     pub fn from_file(file: &Path) -> Result<Self, String> {
         match File::open(file) {
             Ok(content) => content
-                .pipe(serde_yaml::from_reader::<_, OwnedInitAurBuilder>)
+                .pipe(crate::yaml::from_reader::<_, OwnedInitAurBuilder>)
                 .map_err(|error| {
                     format!("cannot deserialize {:?} as InitAurBuilder: {}", file, error)
                 })?

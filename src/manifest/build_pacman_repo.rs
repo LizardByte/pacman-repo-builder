@@ -95,7 +95,7 @@ impl OwnedBuildPacmanRepo {
     pub fn from_file(file: &Path) -> Result<Self, String> {
         match File::open(file) {
             Ok(content) => content
-                .pipe(serde_yaml::from_reader::<_, OwnedBuildPacmanRepo>)
+                .pipe(crate::yaml::from_reader::<_, OwnedBuildPacmanRepo>)
                 .map_err(|error| {
                     format!(
                         "cannot deserialize {:?} as BuildPacmanRepo: {}",

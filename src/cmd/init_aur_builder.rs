@@ -69,7 +69,7 @@ pub fn init_aur_builder(args: InitAurBuilderArgs) -> Status {
         members,
     };
 
-    if let Err(error) = serde_yaml::to_writer(manifest_file, &manifest_content) {
+    if let Err(error) = crate::yaml::to_writer(manifest_file, &manifest_content) {
         eprintln!("⮾ {}", error);
         error_count += 1;
     }

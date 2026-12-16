@@ -69,7 +69,7 @@ pub fn print_config(args: PrintConfigArgs) -> Status {
         global_settings: global_settings.as_borrowed(),
         members,
     };
-    if let Err(error) = serde_yaml::to_writer(stdout(), &manifest) {
+    if let Err(error) = crate::yaml::to_writer(stdout(), &manifest) {
         eprintln!("⮾ Cannot write yaml to stdout: {}", error);
         error_count += 1;
     };

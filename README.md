@@ -29,11 +29,14 @@
 
 ### Manifest file
 
-Manifest file is always named `build-pacman-repo.yaml`. It contains instruction to build a pacman repository.
+Manifest file is always named `build-pacman-repo.yaml`. It describes how to build a pacman repository.
+Generated manifests start with `---` and indent nested lists by two spaces. Existing single-document
+files without the marker remain valid.
 
 #### Example Manifest File:
 
 ```yaml
+---
 # build-pacman-repo.yaml
 global-settings:
   repository: repo/repo.db.tar.gz

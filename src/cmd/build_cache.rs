@@ -31,7 +31,7 @@ impl BuildCache {
             ));
         }
         let old = match File::open(previous.join(STATE_FILE)) {
-            Ok(state) => serde_yaml::from_reader(state).map_err(io::Error::other)?,
+            Ok(state) => crate::yaml::from_reader(state).map_err(io::Error::other)?,
             Err(error) if error.kind() == io::ErrorKind::NotFound => BTreeMap::new(),
             Err(error) => return Err(error),
         };
@@ -89,7 +89,7 @@ impl BuildCache {
 
     pub(super) fn write(&self, output: &Path, context: Option<&str>) -> io::Result<()> {
         let temporary = output.join(".build-state.tmp");
-        serde_yaml::to_writer(File::create(&temporary)?, &self.new).map_err(io::Error::other)?;
+        crate::yaml::to_writer(File::create(&temporary)?, &self.new).map_err(io::Error::other)?;
         if let Some(context) = context {
             fs::write(output.join("build-context"), format!("{context}\n"))?;
         }

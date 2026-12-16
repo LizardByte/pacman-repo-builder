@@ -522,7 +522,7 @@ fn report_failed_builds(
             }));
         }
 
-        let content = serde_yaml::to_string(&record).unwrap();
+        let content = crate::yaml::to_string(&record).unwrap();
         write(record_path, content).map_err(|error| {
             eprintln!("⮾ {}", error);
             Failure::from(Code::FailedBuildRecordWritingFailure)

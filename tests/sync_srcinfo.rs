@@ -27,7 +27,7 @@ fn fixture_manifest(branch: &'static str) -> OwnedBuildPacmanRepo {
         .join("build-pacman-repo.yaml")
         .pipe(File::open)
         .expect("open manifest file")
-        .pipe(serde_yaml::from_reader)
+        .pipe(serde_yaml_rust2::from_reader)
         .expect("parse manifest")
 }
 
@@ -81,7 +81,7 @@ impl Context {
             .join("build-pacman-repo.yaml")
             .pipe(File::open)
             .expect("open manifest file")
-            .pipe(serde_yaml::from_reader)
+            .pipe(serde_yaml_rust2::from_reader)
             .expect("parse manifest")
     }
 }
